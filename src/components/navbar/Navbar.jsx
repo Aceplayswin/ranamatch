@@ -30,7 +30,6 @@ function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedGame, setSelectedGame] = useState(null)
-  const [showAppInstallModal, setShowAppInstallModal] = useState(false)
   const navigate = useNavigate()
   const [toast, setToast] = useState(null)
   const [trendingMatches, setTrendingMatches] = useState([])
@@ -122,6 +121,7 @@ function Navbar() {
   // Game Categories with icons matching the neon design
   // Game Categories for the sub-navbar
   const games = [
+    { name: "Crash Games", icon: "🚀" },
     { name: "Roulette", icon: "🎡" },
     { name: "Blackjack", icon: "🃏" },
     { name: "Baccarat", icon: "💎" },
@@ -140,6 +140,8 @@ function Navbar() {
     const game = games[index];
     if (game.name === "Roulette") {
       navigate("/roulette");
+    } else if (game.name === "Crash Games") {
+      scrollToSection("aviator");
     } else {
       scrollToSection("casino-lobby");
     }
@@ -198,9 +200,9 @@ function Navbar() {
       setShowLogin(true);
       return;
     }
-    
+
     setSearchOpen(false);
-    
+
     try {
       const response = await fetch(`${API_URL}?Route=route-play-games&AuthToken=${encodeURIComponent(authSecretKey)}&USER_ID=${encodeURIComponent(userId)}`, {
         method: "POST",
@@ -317,7 +319,17 @@ function Navbar() {
     }
     const element = document.getElementById(sectionId)
     if (element) {
-      element.scrollIntoView({ behavior: "smooth" })
+      const isMobile = window.innerWidth < 768
+      const offset = isMobile ? 95 : 135
+      const bodyRect = document.body.getBoundingClientRect().top
+      const elementRect = element.getBoundingClientRect().top
+      const elementPosition = elementRect - bodyRect
+      const offsetPosition = elementPosition - offset
+
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: "smooth"
+      })
     }
     setMenuOpen(false)
   }
@@ -378,7 +390,7 @@ function Navbar() {
             <div className="flex items-center gap-2 md:gap-4 whitespace-nowrap h-full">
               <div className="topbar-item shrink-0"><span style={{ color: COLORS.brand }}>🕐</span> IST {new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour12: false, hour: '2-digit', minute: '2-digit' })}</div>
               <div className="live-badge shrink-0" style={{ backgroundColor: COLORS.red }}>LIVE</div>
-              
+
               <div className="overflow-hidden flex-1 relative h-full flex items-center">
                 <div className="flex items-center gap-8 animate-marquee whitespace-nowrap hover:pause-marquee cursor-default">
                   {trendingMatches.length > 0 ? (
@@ -755,14 +767,13 @@ function Navbar() {
                     action: () => {
                       setMenuOpen(false);
                       if (isInstalled) {
-                        // launch_handler in manifest routes this to the standalone window
                         window.open(window.location.origin, '_blank');
                       } else if (isInstallable) {
                         installApp();
                       } else if (currentDevice === 'android') {
                         window.open(accountInfo?.service_apk_url || "/velplay.apk", "_blank");
                       } else {
-                        // Fallback: open in new tab, launch_handler may still catch it
+                        // Fallback: trigger whatever browser-native thing might happen
                         window.open(window.location.origin, '_blank');
                       }
                     },
@@ -980,18 +991,6 @@ function Navbar() {
           />
         </div>
       )}
-
-      {/* App Install Modal */}
-      <AppInstallModal
-        isOpen={showAppInstallModal}
-        onClose={() => setShowAppInstallModal(false)}
-        isInstallable={isInstallable}
-        installApp={installApp}
-        isInstalled={isInstalled}
-        currentPlatform={currentDevice}
-        apkUrl={accountInfo?.service_apk_url}
-        accountInfo={accountInfo}
-      />
 
       {/* Toast Notification */}
       {toast && (
