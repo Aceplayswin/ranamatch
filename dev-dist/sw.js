@@ -83,10 +83,14 @@ define(['./workbox-5a5d9309'], (function (workbox) { 'use strict';
   }, {
     "url": "index.html",
 <<<<<<< HEAD
+<<<<<<< HEAD
     "revision": "0.5c6kv8ug5jo"
 =======
     "revision": "0.1q3ps55f628"
 >>>>>>> 89575c48df242c0f5b0c9b96d3514c57d84ffdea
+=======
+    "revision": "0.oe977qad138"
+>>>>>>> dc87f261fd099d07f9af21facf4b3b494147464c
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
