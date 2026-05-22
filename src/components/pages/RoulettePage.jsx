@@ -36,28 +36,24 @@ function RoulettePage() {
 
       <main className="flex-grow">
         {/* Premium Header Section */}
-        <div className="relative py-12 md:py-20 overflow-hidden mb-8">
+        <div className="relative py-6 md:py-8 overflow-hidden mb-4 border-b border-black/5 dark:border-white/5">
           <div 
-            className="absolute inset-0 opacity-20"
+            className="absolute inset-0 opacity-10"
             style={{ 
-              background: `radial-gradient(circle at 20% 50%, ${COLORS.brand}44 0%, transparent 50%), radial-gradient(circle at 80% 50%, ${COLORS.brand}44 0%, transparent 50%)` 
+              background: `radial-gradient(circle at 50% 50%, ${COLORS.brand}33 0%, transparent 70%)` 
             }}
           />
           <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10 text-center">
             <h1 
-              className="text-4xl md:text-6xl font-black mb-4 tracking-tighter uppercase italic"
+              className="text-xl md:text-3xl font-black tracking-wider uppercase italic"
               style={{ 
                 fontFamily: FONTS.black,
                 color: COLORS.text,
-                textShadow: `0 0 20px ${COLORS.brand}44`
+                textShadow: `0 0 15px ${COLORS.brand}33`
               }}
             >
               Exclusive <span style={{ color: COLORS.brand }}>Roulette</span>
             </h1>
-            <p className="text-white/40 max-w-2xl mx-auto text-sm md:text-base font-medium">
-              Join the wheel of fortune! Discover our top-tier collection of Roulette games, 
-              hand-picked for the ultimate gaming experience.
-            </p>
           </div>
         </div>
 

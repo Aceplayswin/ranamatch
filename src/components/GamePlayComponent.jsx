@@ -19,19 +19,31 @@ const GameplayComponent = () => {
   const { gameUrl: encodedUrl, gameName } = useParams()
   const navigate = useNavigate()
   const COLORS = useColors()
-  const { accountInfo, refreshSiteData, notice, setNotice } = useSite()
+  const { accountInfo, refreshSiteData, notice, setNotice, deactivateDemoMode } = useSite()
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isHeaderVisible, setIsHeaderVisible] = useState(true)
   const [mouseIdle, setMouseIdle] = useState(false)
   const [showExitConfirm, setShowExitConfirm] = useState(false)
 
+  const authSecretKey = localStorage.getItem("auth_secret_key");
+  const userId = localStorage.getItem("account_id");
+
+  // Deactivate Demo Mode when leaving the game screen or closing the tab
+  useEffect(() => {
+    const handleUnload = () => {
+      if (userId === "guest" && deactivateDemoMode) deactivateDemoMode();
+    };
+    window.addEventListener('beforeunload', handleUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+      if (userId === "guest" && deactivateDemoMode) deactivateDemoMode();
+    };
+  }, [userId, deactivateDemoMode]);
+
   // Real-time Win/Loss Notifications
   const [lastProcessedId, setLastProcessedId] = useState(null)
   const [showResultPop, setShowResultPop] = useState(false)
   const [lastResult, setLastResult] = useState(null)
-
-  const authSecretKey = localStorage.getItem("auth_secret_key");
-  const userId = localStorage.getItem("account_id");
 
   const isWin = lastResult?.r_match_status === "profit" || lastResult?.r_match_status === "cashout";
   const isRejected = lastResult?.r_match_status === "rejected";
@@ -67,11 +79,6 @@ const GameplayComponent = () => {
           setLastResult(latestNotification);
           setShowResultPop(false);
           setTimeout(() => setShowResultPop(true), 50);
-
-          // Auto-hide only for non-rejections
-          if (latestNotification.r_match_status !== "rejected") {
-            setTimeout(() => setShowResultPop(false), 5000);
-          }
         }
       } catch (err) {
         console.error("Notification poller error:", err);
@@ -79,18 +86,27 @@ const GameplayComponent = () => {
     };
 
     const interval = setInterval(() => {
-      // Only poll if no notification is currently showing to prevent overlaps
-      if (!showResultPop) {
-        pollNotifications();
-      }
-    }, 5000);
+      pollNotifications();
+    }, 4000);
     pollNotifications(); // Check immediately on mount
     return () => clearInterval(interval);
-  }, [userId, authSecretKey, refreshSiteData, showResultPop]);
+  }, [userId, authSecretKey, refreshSiteData]);
+
+  // Unified Auto-Hide for Result/Rejection Popups
+  useEffect(() => {
+    if (showResultPop && lastResult) {
+      const duration = lastResult.r_match_status === "rejected" ? 8000 : 5000;
+      const timer = setTimeout(() => {
+        setShowResultPop(false);
+        setNotice(null);
+      }, duration);
+      return () => clearTimeout(timer);
+    }
+  }, [showResultPop, lastResult, setNotice]);
 
   // Handle System Notices (like Bet Rejection) inside Gameplay
   useEffect(() => {
-    if (notice && notice.title === "Bet Rejected") {
+    if (notice && (notice.title === "Bet Rejected" || notice.title.includes("Bet Rejected"))) {
       setLastResult({
         r_match_name: "System",
         r_match_status: "rejected",
@@ -99,17 +115,8 @@ const GameplayComponent = () => {
       });
       setShowResultPop(false);
       setTimeout(() => setShowResultPop(true), 50);
-      
-      // Rejections should NOT auto-hide, they need manual dismissal
-      if (!isRejected) {
-        const timer = setTimeout(() => {
-          setShowResultPop(false);
-          setNotice(null);
-        }, 7000);
-        return () => clearTimeout(timer);
-      }
     }
-  }, [notice, setNotice, isRejected]);
+  }, [notice]);
 
   // Decode URL from Base64 if it's encoded, otherwise use as is
   const getDecodedUrl = (str) => {
@@ -124,17 +131,23 @@ const GameplayComponent = () => {
   };
 
   const gameUrl = getDecodedUrl(encodedUrl);
-  const decodedGameName = decodeURIComponent(gameName);
-  const isSportsGame = /sport|saba|wicket|esport/i.test(decodedGameName);
 
   const handleBack = () => setShowExitConfirm(true)
-  const confirmExit = () => navigate(-1)
+  const confirmExit = () => navigate('/')
   const cancelExit = () => setShowExitConfirm(false)
 
 
 
   // Handle deposit button click
   const handleDeposit = () => {
+    if (userId === "guest") {
+      setNotice({
+        id: "deposit_guest_reject_" + Date.now(),
+        title: "Bet Rejected",
+        message: "Demo Mode. Logged-in users can only deposit and play for real money. Please register or log in!"
+      });
+      return;
+    }
     navigate("/deposit")
   }
 
@@ -226,19 +239,19 @@ const GameplayComponent = () => {
         }}
       >
         {/* Left Side: Back & Branding */}
-        <div className="flex items-center gap-2 md:gap-5 flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 md:gap-5 flex-1 min-w-0">
           <button
             onClick={handleBack}
-            className="group relative flex items-center justify-center hover:opacity-80 w-9 h-9 md:w-11 md:h-11 rounded-xl border border-[var(--bg4)] transition-all duration-300 active:scale-95 flex-shrink-0"
+            className="group relative flex items-center justify-center hover:opacity-80 w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl border border-[var(--bg4)] transition-all duration-300 active:scale-95 flex-shrink-0"
             title="Back to games"
             style={{ backgroundColor: 'var(--bg3)' }}
           >
-            <FaArrowLeft className="transition-colors text-sm md:text-base" style={{ color: 'var(--text)' }} />
+            <FaArrowLeft className="transition-colors text-xs md:text-base" style={{ color: 'var(--text)' }} />
           </button>
 
           <div className="flex flex-col min-w-0">
             <h1
-              className="text-sm md:text-lg font-black uppercase tracking-wider truncate"
+              className="text-xs xs:text-sm md:text-lg font-black uppercase tracking-wider truncate"
               style={{ fontFamily: FONTS.head, color: 'var(--text)' }}
             >
               {decodeURIComponent(gameName)}
@@ -250,13 +263,13 @@ const GameplayComponent = () => {
         </div>
 
         {/* Right Side: Balance and Controls */}
-        <div className="flex items-center gap-2 md:gap-4 ml-2">
-          {/* Exposure Display - Only for Sports */}
-          {isSportsGame && (
-            <div className="flex items-center border border-[var(--bg4)] rounded-2xl px-2 py-1 md:px-4 md:py-2 gap-2 md:gap-3 shadow-inner" style={{ backgroundColor: 'var(--bg3)' }}>
+        <div className="flex items-center gap-1.5 md:gap-4 ml-1.5 flex-shrink-0">
+          {/* Total exposure across all open bets (sports + casino + live) */}
+          {userId !== "guest" && (
+            <div className="flex items-center border border-[var(--bg4)] rounded-lg md:rounded-2xl px-1.5 py-0.5 md:px-4 md:py-2 gap-1 md:gap-3 shadow-inner flex-shrink-0" style={{ backgroundColor: 'var(--bg3)' }} title="Total exposure from all open bets">
               <div className="flex flex-col items-end">
-                <span className="text-[7px] md:text-[9px] font-black uppercase tracking-widest leading-none text-rose-500/80">Exposure</span>
-                <span className="text-[10px] md:text-sm font-black tracking-tighter text-rose-500 animate-pulse" style={{ fontFamily: FONTS.ui }}>
+                <span className="text-[6px] md:text-[9px] font-black uppercase tracking-widest leading-none text-rose-500/80">Total Exp</span>
+                <span className="text-[9px] xs:text-[10px] md:text-sm font-black tracking-tighter text-rose-500" style={{ fontFamily: FONTS.ui }}>
                   ₹{parseFloat(accountInfo?.account_exposure || 0).toLocaleString('en-IN')}
                 </span>
               </div>
@@ -267,10 +280,12 @@ const GameplayComponent = () => {
           )}
 
           {/* Balance Display (Optimized for all screens) */}
-          <div className="flex items-center border border-[var(--bg4)] rounded-2xl px-2 py-1 md:px-4 md:py-2 gap-2 md:gap-3 shadow-inner" style={{ backgroundColor: 'var(--bg3)' }}>
+          <div className="flex items-center border border-[var(--bg4)] rounded-lg md:rounded-2xl px-1.5 py-0.5 md:px-4 md:py-2 gap-1 md:gap-3 shadow-inner flex-shrink-0" style={{ backgroundColor: 'var(--bg3)' }}>
             <div className="flex flex-col items-end">
-              <span className="text-[7px] md:text-[9px] font-black uppercase tracking-widest leading-none" style={{ color: 'var(--muted)' }}>Balance</span>
-              <span className="text-[10px] md:text-sm font-black tracking-tighter" style={{ fontFamily: FONTS.ui, color: 'var(--text)' }}>
+              <span className="text-[6px] md:text-[9px] font-black uppercase tracking-widest leading-none" style={{ color: 'var(--muted)' }}>
+                {userId === "guest" ? "Demo Balance" : "Balance"}
+              </span>
+              <span className="text-[9px] xs:text-[10px] md:text-sm font-black tracking-tighter" style={{ fontFamily: FONTS.ui, color: 'var(--text)' }}>
                 ₹{parseFloat(accountInfo?.account_balance || 0).toLocaleString('en-IN')}
               </span>
             </div>
@@ -279,24 +294,24 @@ const GameplayComponent = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 md:gap-2">
+          <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
             <button
               onClick={handleDeposit}
-              className="relative group flex items-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-5 md:py-2.5 rounded-xl font-black uppercase text-[10px] md:text-xs tracking-wider transition-all duration-500 shadow-lg active:scale-95 overflow-hidden"
+              className="relative group flex items-center justify-center gap-1 md:gap-2 w-8 h-8 md:w-auto md:px-5 md:py-2.5 rounded-lg md:rounded-xl font-black uppercase text-[10px] md:text-xs tracking-wider transition-all duration-500 shadow-lg active:scale-95 overflow-hidden flex-shrink-0"
               style={{ background: 'var(--brand-gradient)', color: 'white' }}
             >
               <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
               <FaPlus className="text-[10px] md:text-xs" />
-              <span className="whitespace-nowrap">Deposit</span>
+              <span className="hidden md:inline whitespace-nowrap">Deposit</span>
             </button>
 
             <button
               onClick={toggleFullscreen}
-              className="flex items-center justify-center hover:opacity-80 w-9 h-9 md:w-11 md:h-11 rounded-xl border border-[var(--bg4)] transition-all duration-300 active:scale-95"
+              className="flex items-center justify-center hover:opacity-80 w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl border border-[var(--bg4)] transition-all duration-300 active:scale-95 flex-shrink-0"
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               style={{ backgroundColor: 'var(--bg3)', color: 'var(--text)' }}
             >
-              {isFullscreen ? <FaCompress size={14} className="md:size-4" /> : <FaExpand size={14} className="md:size-4" />}
+              {isFullscreen ? <FaCompress size={12} className="md:size-4" /> : <FaExpand size={12} className="md:size-4" />}
             </button>
           </div>
         </div>
@@ -320,6 +335,11 @@ const GameplayComponent = () => {
       </div>
 
       {/* Result Notification (Toast for Win/Loss, Modal for Rejection) */}
+      {/*
+        Win/Loss toast is commented out to temporarily disable popups for match outcomes.
+        To re-enable, remove the commented block below and restore the original conditional.
+      */}
+      {/*
       {!isRejected ? (
         <div
           className={`fixed top-20 left-1/2 -translate-x-1/2 z-[150] transition-all duration-700 pointer-events-none ${showResultPop ? "translate-y-0 opacity-100" : "-translate-y-20 opacity-0"
@@ -352,7 +372,7 @@ const GameplayComponent = () => {
           <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/85 backdrop-blur-xl animate-in fade-in duration-300" onClick={() => setShowResultPop(false)} />
             <div className="relative bg-[#1a1a1a] border-2 border-rose-500/50 p-8 rounded-[2.5rem] max-w-sm w-full text-center shadow-[0_0_100px_rgba(244,63,94,0.3)] animate-in zoom-in-95 duration-300 overflow-hidden">
-               {/* Decorative Glow */}
+               
                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-rose-500 shadow-[0_0_20px_#f43f5e]" />
                
                <div className="w-20 h-20 bg-rose-500/10 border border-rose-500/20 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-inner">
@@ -378,6 +398,34 @@ const GameplayComponent = () => {
             </div>
           </div>
         )
+      )
+      */}
+      {/* Rejection modal still rendered when a bet is rejected */}
+      {isRejected && showResultPop && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/85 backdrop-blur-xl animate-in fade-in duration-300" onClick={() => setShowResultPop(false)} />
+          <div className="relative bg-[#1a1a1a] border-2 border-rose-500/50 p-8 rounded-[2.5rem] max-w-sm w-full text-center shadow-[0_0_100px_rgba(244,63,94,0.3)] animate-in zoom-in-95 duration-300 overflow-hidden">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-rose-500 shadow-[0_0_20px_#f43f5e]" />
+            <div className="w-20 h-20 bg-rose-500/10 border border-rose-500/20 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-inner">
+              <FaTimesCircle className="text-4xl text-rose-500 animate-pulse" />
+            </div>
+            <h2 className="text-2xl font-black text-white mb-3 uppercase tracking-tighter" style={{ fontFamily: FONTS.head }}>
+              Bet Rejected
+            </h2>
+            <p className="text-white/70 font-semibold mb-8 leading-relaxed">
+              {lastResult?.message}
+            </p>
+            <button
+              onClick={() => {
+                setShowResultPop(false);
+                setNotice(null);
+              }}
+              className="w-full py-4 bg-rose-500 hover:bg-rose-600 text-white font-black uppercase text-xs tracking-[0.2em] rounded-2xl transition-all duration-300 shadow-[0_10px_30px_rgba(244,63,94,0.4)] active:scale-95"
+            >
+              Understood
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Exit Confirmation Modal */}
